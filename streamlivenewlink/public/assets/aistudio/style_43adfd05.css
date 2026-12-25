@@ -1,0 +1,133 @@
+body {
+
+            display: flex;
+
+            justify-content: center;
+
+            align-items: center;
+
+            height: 100vh;
+
+            margin: 0;
+
+            background-color: #333; /* Dark steampunk background color */
+
+            font-family: 'Roboto', sans-serif; /* Set the font family for the body */
+
+            color: #fff; /* Text color */
+
+        }
+
+        .container {
+
+            max-width: 800px;
+
+            margin: auto;
+
+            background-color: #555; /* Dark steampunk background color */
+
+            padding: 20px;
+
+            border-radius: 10px;
+
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+
+            text-align: center; /* Center align content */
+
+            border: 2px solid #444; /* Add border to the container */
+
+        }
+
+        .plyr {
+
+            border-radius: 10px;
+
+            overflow: hidden;
+
+            border: 2px solid #444; /* Add border to the video player */
+
+        }
+
+        .button-container {
+
+            margin-top: 20px;
+
+            display: flex;
+
+            justify-content: center;
+
+            gap: 10px;
+
+        }
+
+        .mx-player-button, .download-button, .share-button, .skip-button {
+
+            background-color: #f44336;
+
+            color: white;
+
+            border: 2px solid #444; /* Add border to the buttons */
+
+            padding: 10px 20px;
+
+            font-size: 16px;
+
+            cursor: pointer;
+
+            transition: background-color 0.3s, border-color 0.3s;
+
+            font-family: 'Roboto', sans-serif; /* Set the font family for the buttons */
+
+            font-weight: 500; /* Set the font weight for the buttons */
+
+        }
+
+        .mx-player-button:hover, .download-button:hover, .share-button:hover, .skip-button:hover {
+
+            background-color: #ba372a;
+
+            border-color: #ba372a; /* Change border color on hover */
+
+        }
+
+        .download-button {
+
+            background-color: #4CAF50;
+
+        }
+
+        .download-button:hover {
+
+            background-color: #397d3a;
+
+            border-color: #397d3a; /* Change border color on hover */
+
+        }
+
+        .share-button {
+
+            background-color: #2196F3;
+
+        }
+
+        .share-button:hover {
+
+            background-color: #0b7dda;
+
+            border-color: #0b7dda; /* Change border color on hover */
+
+        }
+
+        .skip-button {
+
+            background-color: #ff9800;
+
+        }
+
+        .skip-button:hover {
+
+            background-color: #e68900;
+
+            border-color: #e68900; /* Change border color on hover */
+
+        }
