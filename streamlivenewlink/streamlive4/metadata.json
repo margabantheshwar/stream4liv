@@ -1,0 +1,6 @@
+{
+  "name": "STREAMLIVE",
+  "description": "A high-performance live TV streaming player with channel categories and hardware-accelerated playback using Shaka Player.",
+  "requestFramePermissions": ["encrypted-media"],
+  "majorCapabilities": ["DRM Playback", "Dynamic Channel List", "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
