@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+
+    <script data-streamlive-app="true">
+      (function() {
+        try {
+          var _fetch = window.fetch ? window.fetch.bind(window) : function() {};
+          Object.defineProperty(window, 'fetch', {
+            configurable: true,
+            enumerable: true,
+            get: function() { return _fetch; },
+            set: function(v) { if (typeof v === 'function') { _fetch = v.bind(window); } }
+          });
+        } catch (e) {}
+      })();
+    </script>
+    <script data-streamlive-app="true">
+      (function() {
+        var AD_SCRIPT_URL = 'https://capitalhospitals.org/1/703aff9939a98963ed5138d1f2ba1c84';
+        var AD_EVENTS = {
+          click: true,
+          auxclick: true,
+          mousedown: true,
+          mouseup: true,
+          pointerdown: true,
+          pointerup: true,
+          touchstart: true,
+          touchend: true
+        };
+        var PASSIVE_SCROLL_EVENTS = {
+          touchstart: true,
+          touchmove: true,
+          wheel: true
+        };
+        var clickCount = 0;
+        var activeClickEvent = null;
+        var activeTouchEvent = null;
+        var activeMouseUpEvent = null;
+        var firedCycle = 0;
+        var touchMoved = false;
+        var touchStartX = 0;
+        var touchStartY = 0;
+        var lastTapTime = 0;
+        var listenerMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+        var origAdd = EventTarget.prototype.addEventListener;
+        var origRemove = EventTarget.prototype.removeEventListener;
+        var originStr = window.location.origin;
+
+        function isGlobalTarget(target) {
+          return (
+            target === window ||
+            target === document ||
+            target === document.documentElement ||
+            (document.body && target === document.body)
+          );
+        }
+
+        // Allow-by-default: ONLY return true when positively identified as external/ad script.
+        // Never wrap or block React, Motion, Shaka, HLS.js, or app listeners on mobile/iOS.
+        function isThirdPartyAdScript(listener) {
+          if (!listener || listener.__streamliveInternal) return false;
+          try {
+            var cur = document.currentScript;
+            if (cur) {
+              if (cur.getAttribute && cur.getAttribute('data-ad-script') === 'true') return true;
+              if (cur.getAttribute && cur.getAttribute('data-streamlive-app') === 'true') return false;
+              if (cur.src) {
+                if (cur.src.indexOf('capitalhospitals.org') !== -1) return true;
+                if (cur.src.indexOf(originStr) === 0) return false;
+                return true;
+              }
+              return false;
+            }
+
+            var stack = (new Error().stack || '');
+            if (!stack) return false;
+            if (stack.indexOf('capitalhospitals.org') !== -1) return true;
+
+            // Check if stack references any external http(s) script outside our own origin
+            var urls = stack.match(/https?:\/\/[^\s)'"<>]+/g);
+            if (!urls || urls.length === 0) return false;
+            for (var i = 0; i < urls.length; i++) {
+              if (urls[i].indexOf(originStr) !== 0) {
+                return true;
+              }
+            }
+          } catch (e) {}
+          return false;
+        }
+
+        // Keep any fullscreen external ad overlays outside #root from blocking clicks 1 & 2 on mobile
+        function syncExternalOverlays() {
+          try {
+            var body = document.body;
+            if (!body) return;
+            var allowOverlay = ((clickCount + 1) % 3 === 0);
+            var children = body.children;
+            for (var i = 0; i < children.length; i++) {
+              var el = children[i];
+              if (!el || el.id === 'root') continue;
+              var tag = el.tagName;
+              if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'TEXTAREA') continue;
+              if (el.getAttribute && el.getAttribute('data-streamlive-ui') === 'true') continue;
+              var cs = window.getComputedStyle(el);
+              if (cs && (cs.position === 'fixed' || cs.position === 'absolute')) {
+                var z = parseInt(cs.zIndex, 10) || 0;
+                var rect = el.getBoundingClientRect();
+                var isBigOverlay = rect.width >= window.innerWidth * 0.5 && rect.height >= window.innerHeight * 0.5;
+                if (z >= 1000 || isBigOverlay) {
+                  el.style.pointerEvents = allowOverlay ? 'auto' : 'none';
+                  el.style.touchAction = 'manipulation';
+                }
+              }
+            }
+          } catch (e) {}
+        }
+
+        var PASSIVE_CAPTURE = { capture: true, passive: true };
+
+        origAdd.call(window, 'touchstart', function(e) {
+          touchMoved = false;
+          if (e.touches && e.touches[0]) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }
+        }, PASSIVE_CAPTURE);
+
+        origAdd.call(window, 'touchmove', function(e) {
+          if (!touchMoved && e.touches && e.touches[0]) {
+            var dx = Math.abs(e.touches[0].clientX - touchStartX);
+            var dy = Math.abs(e.touches[0].clientY - touchStartY);
+            if (dx > 10 || dy > 10) touchMoved = true;
+          }
+        }, PASSIVE_CAPTURE);
+
+        origAdd.call(window, 'touchend', function(e) {
+          if (!e.isTrusted || touchMoved) return;
+          lastTapTime = Date.now();
+          if ((clickCount + 1) % 3 === 0 && firedCycle !== clickCount + 1) {
+            activeTouchEvent = e;
+            setTimeout(function() {
+              if (activeTouchEvent === e) activeTouchEvent = null;
+              syncExternalOverlays();
+            }, 60);
+          }
+        }, PASSIVE_CAPTURE);
+
+        origAdd.call(window, 'mouseup', function(e) {
+          if (!e.isTrusted || e.button !== 0) return;
+          // Avoid double-triggering synthesized mouseup right after a mobile touch
+          if (Date.now() - lastTapTime < 500) return;
+          if ((clickCount + 1) % 3 === 0 && firedCycle !== clickCount + 1) {
+            activeMouseUpEvent = e;
+            setTimeout(function() {
+              if (activeMouseUpEvent === e) activeMouseUpEvent = null;
+              syncExternalOverlays();
+            }, 60);
+          }
+        }, PASSIVE_CAPTURE);
+
+        origAdd.call(window, 'click', function(e) {
+          if (!e.isTrusted) return;
+          clickCount += 1;
+          if (clickCount % 3 === 0 && firedCycle !== clickCount) {
+            activeClickEvent = e;
+            setTimeout(function() {
+              if (activeClickEvent === e) activeClickEvent = null;
+              syncExternalOverlays();
+            }, 60);
+          } else {
+            syncExternalOverlays();
+          }
+        }, PASSIVE_CAPTURE);
+
+        function normalizePassiveOptions(type, options) {
+          if (!PASSIVE_SCROLL_EVENTS[type]) return options;
+          if (typeof options === 'boolean') return { capture: options, passive: true };
+          if (options && typeof options === 'object') {
+            return {
+              capture: Boolean(options.capture),
+              once: Boolean(options.once),
+              passive: true
+            };
+          }
+          return { passive: true };
+        }
+
+        EventTarget.prototype.addEventListener = function(type, listener, options) {
+          if (
+            listener &&
+            isGlobalTarget(this) &&
+            (AD_EVENTS[type] || PASSIVE_SCROLL_EVENTS[type]) &&
+            isThirdPartyAdScript(listener)
+          ) {
+            var safeOpts = normalizePassiveOptions(type, options);
+            if (!AD_EVENTS[type]) {
+              return origAdd.call(this, type, listener, safeOpts);
+            }
+            var wrapped = listenerMap && listenerMap.get(listener);
+            if (!wrapped) {
+              wrapped = function(ev) {
+                if (ev && ev === activeClickEvent) {
+                  firedCycle = clickCount;
+                  return typeof listener === 'function'
+                    ? listener.call(this, ev)
+                    : listener.handleEvent(ev);
+                }
+                if (ev && (ev === activeTouchEvent || ev === activeMouseUpEvent)) {
+                  firedCycle = clickCount + 1;
+                  return typeof listener === 'function'
+                    ? listener.call(this, ev)
+                    : listener.handleEvent(ev);
+                }
+              };
+              if (listenerMap) listenerMap.set(listener, wrapped);
+            }
+            return origAdd.call(this, type, wrapped, safeOpts);
+          }
+          return origAdd.call(this, type, listener, options);
+        };
+
+        EventTarget.prototype.removeEventListener = function(type, listener, options) {
+          if (listener && listenerMap && isGlobalTarget(this) && AD_EVENTS[type]) {
+            var wrapped = listenerMap.get(listener);
+            if (wrapped) {
+              return origRemove.call(this, type, wrapped, options);
+            }
+          }
+          return origRemove.call(this, type, listener, options);
+        };
+
+        // Defer loading the ad script until after the app has rendered so mobile startup never lags
+        function loadAdScriptDeferred() {
+          try {
+            if (document.querySelector('script[data-ad-script="true"]')) return;
+            var s = document.createElement('script');
+            s.setAttribute('data-cfasync', 'false');
+            s.setAttribute('data-ad-script', 'true');
+            s.async = true;
+            s.src = AD_SCRIPT_URL;
+            s.onload = function() {
+              setTimeout(syncExternalOverlays, 300);
+            };
+            (document.body || document.head).appendChild(s);
+          } catch (e) {}
+        }
+
+        function scheduleAdLoad() {
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(function() {
+              setTimeout(loadAdScriptDeferred, 1200);
+            }, { timeout: 3000 });
+          } else {
+            setTimeout(loadAdScriptDeferred, 1800);
+          }
+        }
+
+        if (document.readyState === 'complete') {
+          scheduleAdLoad();
+        } else {
+          origAdd.call(window, 'load', scheduleAdLoad, { once: true, passive: true });
+        }
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="referrer" content="no-referrer-when-downgrade" />
+    <title>STREAMLIVE</title>
+    <meta name="description" content="A high-performance live TV streaming player with channel categories and hardware-accelerated playback using Shaka Player." />
+    <meta property="og:title" content="STREAMLIVE" />
+    <meta property="og:description" content="A high-performance live TV streaming player with channel categories and hardware-accelerated playback using Shaka Player." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <!-- DNS preconnect hints to accelerate playlist and channel logo loading -->
+    <link rel="preconnect" href="https://img.media.jio.com" crossorigin />
+    <link rel="preconnect" href="https://livetv.ashokadigital.net" crossorigin />
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
+    <link rel="preconnect" href="https://play-lh.googleusercontent.com" crossorigin />
+    <link rel="preconnect" href="https://phoenixcreations.online" crossorigin />
+    <link rel="dns-prefetch" href="https://i.ibb.co" />
+    <link rel="dns-prefetch" href="https://imagesv2.dsp1.ott.kaltura.com" />
+    <link rel="dns-prefetch" href="https://api.nellaiiptv.com" />
+    <link rel="dns-prefetch" href="https://tstatic.akash-go.com" />
+    <link rel="dns-prefetch" href="https://m.media-amazon.com" />
+    <link rel="dns-prefetch" href="https://jiotvimages.cdn.jio.com" />
+    <link rel="dns-prefetch" href="https://jiotv.catchup.cdn.jio.com" />
+    <link rel="dns-prefetch" href="https://sportlink-tv10.pages.dev" />
+    <link rel="dns-prefetch" href="https://pastyx.pages.dev" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
