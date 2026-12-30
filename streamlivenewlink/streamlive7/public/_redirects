@@ -1,3 +1,0 @@
-/api/*  /.netlify/functions/api/:splat  200!
-/playlist.php  /.netlify/functions/api/playlist.php  200!
-/*  /index.html  200
